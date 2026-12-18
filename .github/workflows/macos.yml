@@ -22,20 +22,16 @@ jobs:
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # Homebrew only supports the three newest macOS releases, so the oldest
-    # image may have to build dependencies from source or fail to.
-    continue-on-error: ${{ matrix.experimental }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
+        # GitHub no longer offers a macos-14 image.
         os: [macos-15, macos-26]
-        experimental: [false]
-        include:
-          - os: macos-14
-            experimental: true
     env:
-      PREFIX: ${{ github.workspace }}/install
+      # Not "install": the source tree has an INSTALL file and the runner's
+      # file system is case-insensitive.
+      PREFIX: ${{ github.workspace }}/_prefix
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
     steps:
