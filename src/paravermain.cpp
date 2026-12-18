@@ -318,10 +318,21 @@ bool paraverMain::isSessionFile( const string& filename )
 
 void paraverMain::commandLineLoadings( wxCmdLineParser &parser )
 {
-  string fileName;
+  wxArrayString fileNames;
   for ( unsigned int i = 0; i < parser.GetParamCount(); ++i )
+    fileNames.Add( parser.GetParam( i ) );
+
+  loadFiles( fileNames );
+}
+
+
+// Loads sessions, traces and cfgs; also used for files opened from Finder/Dock in macOS
+void paraverMain::loadFiles( const wxArrayString &fileNames )
+{
+  string fileName;
+  for ( size_t i = 0; i < fileNames.GetCount(); ++i )
   {
-    fileName = parser.GetParam( i ).mb_str();
+    fileName = fileNames[ i ].mb_str();
 
     if ( isSessionFile( fileName ) )
       DoLoadSession( fileName );
@@ -4946,16 +4957,8 @@ bool paraverMain::getParaverHome( wxString &paraverHome )
 
 #elif defined( __APPLE__ )
 
-  CFBundleRef mainBundle = CFBundleGetMainBundle();
-  CFURLRef resourcesURL = CFBundleCopyResourcesDirectoryURL(mainBundle);
-  char tmpPath[PATH_MAX];
-  if (!CFURLGetFileSystemRepresentation(resourcesURL, TRUE, (UInt8 *)tmpPath, PATH_MAX))
-  {
-    throw ParaverKernelException();
-  }
-  CFRelease(resourcesURL);
-
-  paraverHome = tmpPath;
+  // Application bundle resources, $PARAVER_HOME or installation prefix
+  paraverHome = wxString( ParaverConfig::getMacOSResourcesDir().c_str(), wxConvUTF8 );
 
   done = paraverHome != wxT( "" );
 

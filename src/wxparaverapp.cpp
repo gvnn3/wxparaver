@@ -329,6 +329,21 @@ bool wxparaverApp::OnInit()
 
   wxUnsetEnv( "LD_LIBRARY_PATH" );
 
+#ifdef __WXMAC__
+  // An application bundle is not started through the 'wxparaver' shell script, so nobody
+  // has defined $PARAVER_HOME. External tools (wrappers in $PARAVER_HOME/bin) need it.
+  if ( !wxGetEnv( wxT( "PARAVER_HOME" ), nullptr ) )
+  {
+    try
+    {
+      wxSetEnv( wxT( "PARAVER_HOME" ),
+                wxString( ParaverConfig::getMacOSResourcesDir().c_str(), wxConvUTF8 ) );
+    }
+    catch( ... )
+    {}
+  }
+#endif
+
   wxCmdLineParser paraverCommandLineParser( argumentsParseSyntax, argc, argv );
   if ( paraverCommandLineParser.Parse( false ) != 0 )
   {
@@ -645,6 +660,18 @@ bool wxparaverApp::OnInit()
 
   return true;
 }
+
+
+#ifdef __WXMAC__
+void wxparaverApp::MacOpenFiles( const wxArrayString& fileNames )
+{
+  if ( mainWindow == nullptr )
+    return;
+
+  mainWindow->loadFiles( fileNames );
+  mainWindow->Raise();
+}
+#endif
 
 
 int wxparaverApp::OnRun()
