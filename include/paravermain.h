@@ -560,6 +560,7 @@ public:
   PRV_UINT16 getTracePosition( Trace *trace );
 
   void commandLineLoadings( wxCmdLineParser &parser );
+  void loadFiles( const wxArrayString &fileNames );
   
   void clearProperties();
   

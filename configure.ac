@@ -44,10 +44,22 @@ fi
 
 test "x$prefix" = xNONE && prefix=$ac_default_prefix
 
-AX_BOOST_BASE(1.36)
+# The tutorials downloader uses boost::asio::io_context (Boost 1.66).
+AX_BOOST_BASE(1.66)
 AX_BOOST_SERIALIZATION
 AX_BOOST_DATE_TIME
-AX_BOOST_SYSTEM
+
+# Boost.System must be linked with Boost older than 1.69, is header-only
+# after that, and recent releases no longer ship the library at all. Link it
+# where it exists and carry on where it does not.
+BOOST_SYSTEM_LIB=""
+ax_boost_system_save_LDFLAGS="$LDFLAGS"
+LDFLAGS="$LDFLAGS $BOOST_LDFLAGS"
+for ax_lib in boost_system boost_system-mt; do
+  AC_CHECK_LIB([$ax_lib], [exit], [BOOST_SYSTEM_LIB="-l$ax_lib"; break])
+done
+LDFLAGS="$ax_boost_system_save_LDFLAGS"
+AC_SUBST([BOOST_SYSTEM_LIB])
 AX_CHECK_OPENSSL
 AX_PROG_ENABLE_DEPENDENCIES_AWARE_INSTALL
 AX_PROG_WITH_PARAVER

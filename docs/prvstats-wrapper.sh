@@ -13,13 +13,17 @@ usage()
   echo "  parameters:   See complete list of prvstats help with 'prvstats --help'"
 }
 
-PARAVER_TRACE=`readlink -eqs "${1}"`
-
 # Read and check parameters
 if [ $# -lt 1 ]; then
   usage
   exit 1
 fi
+
+# Absolute path of the trace. 'readlink -e' is GNU only (not in macOS/BSD),
+# so canonicalize the directory with 'cd' + 'pwd -P' instead.
+TRACE_DIR=`cd "\`dirname "${1}"\`" 2>/dev/null && pwd -P` || \
+  { echo "Unable to find directory of trace ${1}"; exit 1; }
+PARAVER_TRACE=${TRACE_DIR%/}/`basename "${1}"`
 
 # Check prvstats availability
 

@@ -125,6 +125,15 @@ dist-hook:
 	$(mkdir_p) $(distdir)/docs/wxparaver_help_contents
 	cp -fpR ./docs/wxparaver_help_contents/install  $(distdir)/docs/wxparaver_help_contents
 
+# macOS application bundle: 'make install && make app-bundle' => ./Paraver.app
+# Extra options through APP_BUNDLE_FLAGS, i.e. APP_BUNDLE_FLAGS="-c /path/to/cfgs"
+app-bundle:
+	/bin/bash $(top_srcdir)/macos/make-app-bundle.sh -p "$(DESTDIR)$(prefix)" -o "$(abs_top_builddir)" -v "$(PACKAGE_VERSION)" $(APP_BUNDLE_FLAGS)
+
+.PHONY: app-bundle
+
+EXTRA_DIST = macos/Info.plist.in macos/make-app-bundle.sh
+
 installcheck-local:
 	test -f $(DESTDIR)$(bindir)/wxparaver && \
 	echo "  [wxparaver][bin] Installed " || ( echo "  [wxparaver][bin] Check failed!!!" && exit 1 )

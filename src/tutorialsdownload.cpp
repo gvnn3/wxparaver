@@ -121,7 +121,7 @@ void TutorialsProgress::updateInstall( int whichValue )
 class client
 {
   public:
-    client( boost::asio::io_service& io_service,
+    client( boost::asio::io_context& io_service,
             boost::asio::ssl::context& context,
             const std::string& server, const std::string& path,
             ofstream& storeFile,
@@ -143,18 +143,17 @@ class client
 
         // Start an asynchronous resolve to translate the server and service names
         // into a list of endpoints.
-        tcp::resolver::query query( server, "https" );
-        resolver_.async_resolve( query,
+        resolver_.async_resolve( server, "https",
                                  boost::bind( &client::handle_resolve,
                                               this,
                                               boost::asio::placeholders::error,
-                                              boost::asio::placeholders::iterator ) );
+                                              boost::asio::placeholders::results ) );
     }
 
   private:
 
     void handle_resolve( const boost::system::error_code& err,
-                         tcp::resolver::iterator endpoint_iterator )
+                         const tcp::resolver::results_type& endpoints )
     {
       if ( !err )
       {
@@ -162,7 +161,7 @@ class client
         socket_.set_verify_callback( boost::bind( &client::verify_certificate, this, _1, _2 ) );
 
         boost::asio::async_connect( socket_.lowest_layer(), 
-                                    endpoint_iterator,
+                                    endpoints,
                                     boost::bind( &client::handle_connect, 
                                                  this,
                                                  boost::asio::placeholders::error ) );
@@ -536,7 +535,7 @@ bool TutorialsDownload::downloadTutorialsList() const
     boost::asio::ssl::context ctx( boost::asio::ssl::context::sslv23 );
     ctx.set_default_verify_paths();
 
-    boost::asio::io_service io_service;
+    boost::asio::io_context io_service;
     client c( io_service, ctx, server, path, storeFile, nullptr );
     io_service.run();
 
@@ -580,7 +579,7 @@ bool TutorialsDownload::download( const TutorialData& whichTutorial, string& tut
     boost::asio::ssl::context ctx( boost::asio::ssl::context::sslv23 );
     ctx.set_default_verify_paths();
 
-    boost::asio::io_service io_service;
+    boost::asio::io_context io_service;
     client c( io_service, ctx, std::string( server.mb_str() ), std::string( path.mb_str() ), storeFile, &progress );
     io_service.run();
   }
