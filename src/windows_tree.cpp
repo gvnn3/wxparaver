@@ -151,9 +151,11 @@ gTimeline *getGTimelineFromWindow( wxTreeItemId root, Timeline *wanted, bool &fo
   
   if( !found && itemLast.IsOk() )
   {
-    if (((TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getTimeline()->GetMyWindow() == wanted )
+    // Histogram items carry no gTimeline.
+    gTimeline *lastTimeline = ((TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getTimeline();
+    if ( lastTimeline != nullptr && lastTimeline->GetMyWindow() == wanted )
     {
-      retgt = ((TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getTimeline();
+      retgt = lastTimeline;
       found = true;
     }
     else
@@ -190,9 +192,11 @@ gHistogram *getGHistogramFromWindow( wxTreeItemId root, Histogram *wanted )
   
   if( !found && itemLast.IsOk() )
   {
-    if( ( (TreeBrowserItemData *)( getAllTracesTree()->GetItemData( itemLast ) ) )->getHistogram()->GetHistogram() == wanted )
+    // Timeline items carry no gHistogram.
+    gHistogram *lastHistogram = ( (TreeBrowserItemData *)( getAllTracesTree()->GetItemData( itemLast ) ) )->getHistogram();
+    if( lastHistogram != nullptr && lastHistogram->GetHistogram() == wanted )
     {
-      retgh = ( (TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getHistogram();
+      retgh = lastHistogram;
       found = true;
     }
   }
@@ -229,7 +233,8 @@ wxTreeItemId getItemIdFromWindow( wxTreeItemId root, Timeline *wanted, bool &fou
   
   if( !found && itemLast.IsOk() )
   {
-    if (((TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getTimeline()->GetMyWindow() == wanted )
+    gTimeline *lastTimeline = ((TreeBrowserItemData *)(getAllTracesTree()->GetItemData( itemLast )))->getTimeline();
+    if ( lastTimeline != nullptr && lastTimeline->GetMyWindow() == wanted )
     {
       retItemId = itemLast;
       found = true;

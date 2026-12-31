@@ -2732,6 +2732,13 @@ void paraverMain::OnMenuloadcfgUpdate( wxUpdateUIEvent& event )
 
 void progressFunction( void *whichProgressDialog, ProgressController *progress )
 {
+  // The kernel reports progress from OpenMP tasks, which run on any thread of
+  // the team. GUI calls are only legal on the main thread (Cocoa aborts
+  // otherwise), so updates from worker threads are dropped; the main thread
+  // takes part in the team and keeps the dialog moving.
+  if ( !wxIsMainThread() )
+    return;
+
   wxProgressDialog *tmpProgressDialog = static_cast<wxProgressDialog *>( whichProgressDialog );
 
   int p;
