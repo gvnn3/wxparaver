@@ -41,3 +41,8 @@ vc90.idb
 vc90.pdb
 .vscode/
 Paraver.app/
+test-driver
+tests/Makefile
+tests/Makefile.in
+tests/*.log
+tests/*.trs

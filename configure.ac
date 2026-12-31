@@ -100,5 +100,7 @@ AC_SUBST([AM_CXXFLAGS])
 AC_SUBST([AM_CFLAGS])
 AC_SUBST([AM_LDFLAGS])
 
-AC_CONFIG_FILES([Makefile src/Makefile include/Makefile icons/Makefile])
+AC_SUBST([PARAVER_DIR])
+
+AC_CONFIG_FILES([Makefile src/Makefile include/Makefile icons/Makefile tests/Makefile])
 AC_OUTPUT

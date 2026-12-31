@@ -82,6 +82,11 @@ jobs:
           make -j"$(sysctl -n hw.ncpu)"
           make install
 
+      # Tests that need traces are skipped: the test data is not in the repository.
+      - name: Test suite
+        working-directory: wxparaver
+        run: make check || { cat tests/test-suite.log; exit 1; }
+
       - name: Build Paraver.app
         working-directory: wxparaver
         run: make app-bundle

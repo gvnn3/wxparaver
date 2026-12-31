@@ -2,7 +2,8 @@
 SUBDIRS = \
           include \
           src \
-          icons
+          icons \
+          tests
 
 
 install-data-hook:
