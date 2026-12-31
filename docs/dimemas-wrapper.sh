@@ -25,8 +25,11 @@ if [ $# -lt 4 ]; then
   exit 1
 fi
 
-#PARAVER_TRACE=${1}
-PARAVER_TRACE=`readlink -eqs \`dirname "${1}"\``/`basename "${1}"`
+# Absolute path of the trace. 'readlink -e' is GNU only (not in macOS/BSD),
+# so canonicalize the directory with 'cd' + 'pwd -P' instead.
+TRACE_DIR=`cd "\`dirname "${1}"\`" 2>/dev/null && pwd -P` || \
+  { echo "[ERR] Unable to find directory of trace ${1}"; exit 1; }
+PARAVER_TRACE=${TRACE_DIR%/}/`basename "${1}"`
 DIMEMAS_CFG=${2}
 OUTPUT_PARAVER_TRACE=${3}
 DIMEMAS_REUSE_TRACE=${4}

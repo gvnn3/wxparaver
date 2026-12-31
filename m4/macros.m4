@@ -140,8 +140,76 @@ AC_DEFUN([AX_PROG_ENABLE_OPENMP],
   
    if test "${enable_openmp}" = "yes" ; then
       AC_DEFINE([PARALLEL_ENABLED], 1, [Parallel version enabled by user.])
-      OPENMP_CXXFLAGS="-fopenmp"
-      OPENMP_LDFLAGS="-fopenmp"
+
+      AC_ARG_WITH(libomp,
+         AC_HELP_STRING(
+            [--with-libomp@<:@=DIR@:>@],
+            [LLVM OpenMP runtime (libomp) base install directory, for compilers without -fopenmp driver support such as Apple clang (default: Homebrew libomp)]
+         ),
+         [LIBOMP_DIR="${withval}"],
+         [LIBOMP_DIR=""]
+      )
+
+      OPENMP_CXXFLAGS=""
+      OPENMP_LDFLAGS=""
+      ax_openmp_found="no"
+
+      AC_LANG_PUSH([C++])
+      ax_openmp_save_CXXFLAGS="${CXXFLAGS}"
+      ax_openmp_save_LIBS="${LIBS}"
+
+      # 1. Compiler driver knows OpenMP (gcc, LLVM clang, icpc...)
+      if test "x${LIBOMP_DIR}" = "x" || test "${LIBOMP_DIR}" = "yes" ; then
+         AC_MSG_CHECKING([whether ${CXX} accepts -fopenmp])
+         CXXFLAGS="${ax_openmp_save_CXXFLAGS} -fopenmp"
+         AC_LINK_IFELSE(
+            [AC_LANG_PROGRAM([[#include <omp.h>]], [[return omp_get_max_threads() > 0 ? 0 : 1;]])],
+            [ax_openmp_found="yes"
+             OPENMP_CXXFLAGS="-fopenmp"
+             OPENMP_LDFLAGS="-fopenmp"]
+         )
+         AC_MSG_RESULT([${ax_openmp_found}])
+      fi
+
+      # 2. Apple clang: no -fopenmp in the driver, but the front end supports it
+      #    and the runtime can be provided by an external libomp.
+      if test "${ax_openmp_found}" = "no" ; then
+         if test "x${LIBOMP_DIR}" = "x" || test "${LIBOMP_DIR}" = "yes" ; then
+            ax_openmp_dirs=""
+            if command -v brew > /dev/null 2>&1 ; then
+               ax_openmp_dirs=`brew --prefix libomp 2> /dev/null`
+            fi
+            ax_openmp_dirs="${ax_openmp_dirs} /opt/homebrew/opt/libomp /usr/local/opt/libomp /opt/local"
+         else
+            ax_openmp_dirs="${LIBOMP_DIR}"
+         fi
+
+         for ax_openmp_dir in ${ax_openmp_dirs} ; do
+            if test -f "${ax_openmp_dir}/include/omp.h" ; then
+               AC_MSG_CHECKING([for OpenMP through libomp in ${ax_openmp_dir}])
+               CXXFLAGS="${ax_openmp_save_CXXFLAGS} -Xpreprocessor -fopenmp -I${ax_openmp_dir}/include"
+               LIBS="-L${ax_openmp_dir}/lib -lomp ${ax_openmp_save_LIBS}"
+               AC_LINK_IFELSE(
+                  [AC_LANG_PROGRAM([[#include <omp.h>]], [[return omp_get_max_threads() > 0 ? 0 : 1;]])],
+                  [ax_openmp_found="yes"
+                   OPENMP_CXXFLAGS="-Xpreprocessor -fopenmp -I${ax_openmp_dir}/include"
+                   OPENMP_LDFLAGS="-L${ax_openmp_dir}/lib -lomp"]
+               )
+               AC_MSG_RESULT([${ax_openmp_found}])
+               if test "${ax_openmp_found}" = "yes" ; then
+                  break
+               fi
+            fi
+         done
+      fi
+
+      CXXFLAGS="${ax_openmp_save_CXXFLAGS}"
+      LIBS="${ax_openmp_save_LIBS}"
+      AC_LANG_POP([C++])
+
+      if test "${ax_openmp_found}" = "no" ; then
+         AC_MSG_ERROR([OpenMP requested but ${CXX} cannot build OpenMP programs. In macOS install libomp (i.e. 'brew install libomp') or use --with-libomp=DIR.])
+      fi
    fi
 ])
 

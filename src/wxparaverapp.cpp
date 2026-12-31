@@ -195,6 +195,8 @@ void wxparaverApp::Init()
 	globalTimingCallDialog = nullptr;
 	globalTimingEnd = 0;
 ////@end wxparaverApp member initialisation
+  m_checker = nullptr;
+  m_server = nullptr;
   m_locale.Init();
 
 #ifdef __WXMAC__
@@ -328,6 +330,21 @@ bool wxparaverApp::OnInit()
 #endif
 
   wxUnsetEnv( "LD_LIBRARY_PATH" );
+
+#ifdef __WXMAC__
+  // An application bundle is not started through the 'wxparaver' shell script, so nobody
+  // has defined $PARAVER_HOME. External tools (wrappers in $PARAVER_HOME/bin) need it.
+  if ( !wxGetEnv( wxT( "PARAVER_HOME" ), nullptr ) )
+  {
+    try
+    {
+      wxSetEnv( wxT( "PARAVER_HOME" ),
+                wxString( ParaverConfig::getMacOSResourcesDir().c_str(), wxConvUTF8 ) );
+    }
+    catch( ... )
+    {}
+  }
+#endif
 
   wxCmdLineParser paraverCommandLineParser( argumentsParseSyntax, argc, argv );
   if ( paraverCommandLineParser.Parse( false ) != 0 )
@@ -543,7 +560,11 @@ bool wxparaverApp::OnInit()
       if( !m_server->Create( serviceName ) )
         wxLogDebug( wxT( "Failed to create an IPC service." ) );
     }
-    else
+    // Batch modes do their work and close the main window, so they must run
+    // in this process: forwarded to the running instance, they would close
+    // the user's session.
+    else if( !paraverCommandLineParser.Found( wxT( "i" ) ) &&
+             !paraverCommandLineParser.Found( wxT( "generate_tutorials_file" ) ) )
     {
       wxLogNull logNull;
     
@@ -645,6 +666,18 @@ bool wxparaverApp::OnInit()
 
   return true;
 }
+
+
+#ifdef __WXMAC__
+void wxparaverApp::MacOpenFiles( const wxArrayString& fileNames )
+{
+  if ( mainWindow == nullptr )
+    return;
+
+  mainWindow->loadFiles( fileNames );
+  mainWindow->Raise();
+}
+#endif
 
 
 int wxparaverApp::OnRun()

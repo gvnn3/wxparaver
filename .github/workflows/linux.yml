@@ -1,0 +1,100 @@
+name: Linux build
+
+# Builds paraver-kernel and wxparaver with the distribution's GCC, Boost and
+# wxWidgets, once per Ubuntu image.
+#
+# paraver-kernel is checked out from the same owner, at the branch with the
+# same name as the one being built (override with the KERNEL_REF repository
+# variable).
+
+on:
+  push:
+    branches: [dev, gnn-m-mac]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            wx: libwxgtk3.0-gtk3-dev
+          - os: ubuntu-24.04
+            wx: libwxgtk3.2-dev
+    env:
+      PREFIX: ${{ github.workspace }}/_prefix
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Check out wxparaver
+        uses: actions/checkout@v4
+        with:
+          path: wxparaver
+
+      - name: Check out paraver-kernel
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/paraver-kernel
+          ref: ${{ vars.KERNEL_REF || github.head_ref || github.ref_name }}
+          token: ${{ secrets.KERNEL_REPO_TOKEN || github.token }}
+          path: paraver-kernel
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf automake libtool pkg-config \
+            libboost-dev libboost-serialization-dev libboost-date-time-dev \
+            libboost-system-dev libxml2-dev zlib1g-dev libssl-dev \
+            ${{ matrix.wx }} xvfb
+
+      - name: Show toolchain
+        run: |
+          g++ --version
+          wx-config --version
+          grep BOOST_LIB_VERSION /usr/include/boost/version.hpp
+
+      - name: Build and install paraver-kernel
+        working-directory: paraver-kernel
+        run: |
+          ./bootstrap
+          ./configure --prefix="$PREFIX" \
+            --with-boost-libdir="/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)" \
+            --enable-openmp
+          make -j"$(nproc)"
+          make install
+
+      - name: Build and install wxparaver
+        working-directory: wxparaver
+        run: |
+          ./bootstrap
+          ./configure --prefix="$PREFIX" \
+            --with-paraver="$PREFIX" \
+            --with-boost-libdir="/usr/lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)" \
+            --enable-openmp
+          make -j"$(nproc)"
+          make install
+
+      - name: Smoke test
+        run: |
+          "$PREFIX/bin/paramedir" --version
+          xvfb-run -a "$PREFIX/bin/wxparaver" -v
+          # Boost.System exists on these images, so it must have been found.
+          grep -q '^BOOST_SYSTEM_LIB *= *-lboost_system' wxparaver/src/Makefile
+
+      - name: Upload config.log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: config-log-${{ matrix.os }}
+          path: |
+            paraver-kernel/config.log
+            wxparaver/config.log

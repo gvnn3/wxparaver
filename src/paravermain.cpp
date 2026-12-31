@@ -75,6 +75,7 @@
 #include "externalapps.h"
 
 #include <wx/display.h>
+#include <wx/filename.h>
 #include <wx/process.h>
 #include <wx/mimetype.h>
 
@@ -318,10 +319,21 @@ bool paraverMain::isSessionFile( const string& filename )
 
 void paraverMain::commandLineLoadings( wxCmdLineParser &parser )
 {
-  string fileName;
+  wxArrayString fileNames;
   for ( unsigned int i = 0; i < parser.GetParamCount(); ++i )
+    fileNames.Add( parser.GetParam( i ) );
+
+  loadFiles( fileNames );
+}
+
+
+// Loads sessions, traces and cfgs; also used for files opened from Finder/Dock in macOS
+void paraverMain::loadFiles( const wxArrayString &fileNames )
+{
+  string fileName;
+  for ( size_t i = 0; i < fileNames.GetCount(); ++i )
   {
-    fileName = parser.GetParam( i ).mb_str();
+    fileName = fileNames[ i ].mb_str();
 
     if ( isSessionFile( fileName ) )
       DoLoadSession( fileName );
@@ -2721,6 +2733,13 @@ void paraverMain::OnMenuloadcfgUpdate( wxUpdateUIEvent& event )
 
 void progressFunction( void *whichProgressDialog, ProgressController *progress )
 {
+  // The kernel reports progress from OpenMP tasks, which run on any thread of
+  // the team. GUI calls are only legal on the main thread (Cocoa aborts
+  // otherwise), so updates from worker threads are dropped; the main thread
+  // takes part in the team and keeps the dialog moving.
+  if ( !wxIsMainThread() )
+    return;
+
   wxProgressDialog *tmpProgressDialog = static_cast<wxProgressDialog *>( whichProgressDialog );
 
   int p;
@@ -4946,16 +4965,8 @@ bool paraverMain::getParaverHome( wxString &paraverHome )
 
 #elif defined( __APPLE__ )
 
-  CFBundleRef mainBundle = CFBundleGetMainBundle();
-  CFURLRef resourcesURL = CFBundleCopyResourcesDirectoryURL(mainBundle);
-  char tmpPath[PATH_MAX];
-  if (!CFURLGetFileSystemRepresentation(resourcesURL, TRUE, (UInt8 *)tmpPath, PATH_MAX))
-  {
-    throw ParaverKernelException();
-  }
-  CFRelease(resourcesURL);
-
-  paraverHome = tmpPath;
+  // Application bundle resources, $PARAVER_HOME or installation prefix
+  paraverHome = wxString( ParaverConfig::getMacOSResourcesDir().c_str(), wxConvUTF8 );
 
   done = paraverHome != wxT( "" );
 
@@ -5523,6 +5534,23 @@ void paraverMain::initSessionInfo()
 }
 
 
+// Tells whether an external application can be run, by asking for its version.
+static bool externalAppAvailable( const wxString& whichApp )
+{
+#ifdef __WXMAC__
+  // 'open' is part of macOS and has no --version option.
+  if ( whichApp == wxT( "open" ) )
+    return wxFileName::IsFileExecutable( wxT( "/usr/bin/open" ) );
+#endif
+
+  wxArrayString dummyOutput;
+  wxArrayString dummyErrors;
+  wxString command = whichApp + wxT( " --version 1>&- 2>&-'");
+
+  return wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC ) == 0;
+}
+
+
 void paraverMain::filterExternalApps()
 {
   //Get WX variants and check
@@ -5540,16 +5568,10 @@ void paraverMain::filterExternalApps()
   newTxt.Add( myCmd );
 #else
   wxArrayString externalTextEditors = paraverMain::FromVectorStringToWxArray( paraverConfig->getGlobalExternalTextEditors(), "txt" );
-  
-  wxArrayString dummyOutput;
-  wxArrayString dummyErrors;
 
   for ( int i = 0 ; i < externalTextEditors.size(); ++i )
   {
-    wxString command = externalTextEditors[ i ] + wxT( " --version 1>&- 2>&-'");
-    int execRes = wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC );
-
-    if ( execRes == 0 )
+    if ( externalAppAvailable( externalTextEditors[ i ] ) )
       newTxt.Add( externalTextEditors[ i ] );
   }
 #endif
@@ -5577,10 +5599,7 @@ void paraverMain::filterExternalApps()
   
   for ( int i = 0 ; i < externalPDFReaders.size(); ++i )
   {
-    wxString command = externalPDFReaders[ i ] + wxT( " --version 1>&- 2>&-'");
-    int execRes = wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC );
-
-    if ( execRes == 0 )
+    if ( externalAppAvailable( externalPDFReaders[ i ] ) )
       newPDF.Add( externalPDFReaders[ i ] );
   }
 #endif

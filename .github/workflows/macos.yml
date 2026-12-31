@@ -1,0 +1,120 @@
+name: macOS build
+
+# Builds paraver-kernel and wxparaver with Apple clang + libomp, assembles
+# Paraver.app and uploads it, once per macOS image.
+#
+# paraver-kernel is checked out from the same owner, at the branch with the
+# same name as the one being built (override with the KERNEL_REF repository
+# variable). If that repository is private, add a secret KERNEL_REPO_TOKEN
+# holding a token with read access to it.
+
+on:
+  push:
+    branches: [dev, gnn-m-mac]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub no longer offers a macos-14 image.
+        os: [macos-15, macos-26]
+    env:
+      # Not "install": the source tree has an INSTALL file and the runner's
+      # file system is case-insensitive.
+      PREFIX: ${{ github.workspace }}/_prefix
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - name: Check out wxparaver
+        uses: actions/checkout@v4
+        with:
+          path: wxparaver
+
+      - name: Check out paraver-kernel
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/paraver-kernel
+          ref: ${{ vars.KERNEL_REF || github.head_ref || github.ref_name }}
+          token: ${{ secrets.KERNEL_REPO_TOKEN || github.token }}
+          path: paraver-kernel
+
+      - name: Install dependencies
+        run: brew install autoconf automake libtool pkgconf boost libomp openssl@3 wxwidgets@3.2
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          /usr/bin/clang++ --version
+
+      - name: Build and install paraver-kernel
+        working-directory: paraver-kernel
+        run: |
+          ./bootstrap
+          ./configure --prefix="$PREFIX" \
+            --with-boost="$(brew --prefix)" \
+            --enable-openmp \
+            CC=/usr/bin/clang CXX=/usr/bin/clang++ \
+            LDFLAGS="-framework CoreFoundation"
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+      - name: Build and install wxparaver
+        working-directory: wxparaver
+        run: |
+          ./bootstrap
+          ./configure --prefix="$PREFIX" \
+            --with-paraver="$PREFIX" \
+            --with-boost="$(brew --prefix)" \
+            --with-openssl="$(brew --prefix openssl@3)" \
+            --with-wx-config="$(brew --prefix wxwidgets@3.2)/bin/wx-config-3.2" \
+            --enable-openmp \
+            CC=/usr/bin/clang CXX=/usr/bin/clang++
+          make -j"$(sysctl -n hw.ncpu)"
+          make install
+
+      - name: Build Paraver.app
+        working-directory: wxparaver
+        run: make app-bundle
+
+      - name: Verify bundle
+        working-directory: wxparaver
+        run: |
+          codesign --verify --deep --strict Paraver.app
+          Paraver.app/Contents/MacOS/wxparaver -v
+          Paraver.app/Contents/Resources/bin/paramedir --version
+          # Nothing may be loaded from outside the bundle or the system.
+          if find Paraver.app -type f \( -name '*.dylib' -o -perm -u+x \) -exec otool -L {} + 2>/dev/null \
+               | grep -E "$(brew --prefix)|$PREFIX"; then
+            echo "bundle references libraries outside itself" >&2
+            exit 1
+          fi
+
+      - name: Zip bundle
+        working-directory: wxparaver
+        run: ditto -c -k --keepParent Paraver.app "Paraver-${{ matrix.os }}-arm64.zip"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paraver-${{ matrix.os }}-arm64
+          path: wxparaver/Paraver-${{ matrix.os }}-arm64.zip
+          retention-days: 14
+
+      - name: Upload config.log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: config-log-${{ matrix.os }}
+          path: |
+            paraver-kernel/config.log
+            wxparaver/config.log

@@ -5063,7 +5063,9 @@ void gTimeline::setEnableDestroyParents( bool value )
     {
       bool dummyFound;
       gTimeline *tmpTimeline = getGTimelineFromWindow( getAllTracesTree()->GetRootItem(), myWindow->getParent( i ), dummyFound );
-      tmpTimeline->setEnableDestroyParents( value );
+      // Parent has no gTimeline when this window is not in the tree (e.g. image export with -i).
+      if ( tmpTimeline != nullptr )
+        tmpTimeline->setEnableDestroyParents( value );
     }
   }
 }
@@ -5076,7 +5078,10 @@ void gTimeline::setEnableDestroyButton( bool value )
     // I'm inside a derived window => recursively navigate descendants looking for "final" child window
     bool dummyFound;
     gTimeline *tmpTimeline = getGTimelineFromWindow( getAllTracesTree()->GetRootItem(), myWindow->getChild(), dummyFound );
-    tmpTimeline->setEnableDestroyButton( value );
+    if ( tmpTimeline != nullptr )
+      tmpTimeline->setEnableDestroyButton( value );
+    else
+      setEnableDestroyParents( value );
   }
   else
   {

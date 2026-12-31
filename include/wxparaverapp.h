@@ -90,6 +90,11 @@ public:
 
     int FilterEvent(wxEvent& event);
 
+#ifdef __WXMAC__
+    // Files opened from Finder, Dock or 'open -a' (see CFBundleDocumentTypes in Info.plist)
+    virtual void MacOpenFiles( const wxArrayString& fileNames );
+#endif
+
 #if !defined _MSC_VER && !defined __MINGW32__
     // Signal handling
     static void handler( int signum );
