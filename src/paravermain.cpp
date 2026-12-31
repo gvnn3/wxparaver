@@ -75,6 +75,7 @@
 #include "externalapps.h"
 
 #include <wx/display.h>
+#include <wx/filename.h>
 #include <wx/process.h>
 #include <wx/mimetype.h>
 
@@ -5533,6 +5534,23 @@ void paraverMain::initSessionInfo()
 }
 
 
+// Tells whether an external application can be run, by asking for its version.
+static bool externalAppAvailable( const wxString& whichApp )
+{
+#ifdef __WXMAC__
+  // 'open' is part of macOS and has no --version option.
+  if ( whichApp == wxT( "open" ) )
+    return wxFileName::IsFileExecutable( wxT( "/usr/bin/open" ) );
+#endif
+
+  wxArrayString dummyOutput;
+  wxArrayString dummyErrors;
+  wxString command = whichApp + wxT( " --version 1>&- 2>&-'");
+
+  return wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC ) == 0;
+}
+
+
 void paraverMain::filterExternalApps()
 {
   //Get WX variants and check
@@ -5550,16 +5568,10 @@ void paraverMain::filterExternalApps()
   newTxt.Add( myCmd );
 #else
   wxArrayString externalTextEditors = paraverMain::FromVectorStringToWxArray( paraverConfig->getGlobalExternalTextEditors(), "txt" );
-  
-  wxArrayString dummyOutput;
-  wxArrayString dummyErrors;
 
   for ( int i = 0 ; i < externalTextEditors.size(); ++i )
   {
-    wxString command = externalTextEditors[ i ] + wxT( " --version 1>&- 2>&-'");
-    int execRes = wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC );
-
-    if ( execRes == 0 )
+    if ( externalAppAvailable( externalTextEditors[ i ] ) )
       newTxt.Add( externalTextEditors[ i ] );
   }
 #endif
@@ -5587,10 +5599,7 @@ void paraverMain::filterExternalApps()
   
   for ( int i = 0 ; i < externalPDFReaders.size(); ++i )
   {
-    wxString command = externalPDFReaders[ i ] + wxT( " --version 1>&- 2>&-'");
-    int execRes = wxExecute( command, dummyOutput, dummyErrors, wxEXEC_SYNC );
-
-    if ( execRes == 0 )
+    if ( externalAppAvailable( externalPDFReaders[ i ] ) )
       newPDF.Add( externalPDFReaders[ i ] );
   }
 #endif
