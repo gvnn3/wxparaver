@@ -195,6 +195,8 @@ void wxparaverApp::Init()
 	globalTimingCallDialog = nullptr;
 	globalTimingEnd = 0;
 ////@end wxparaverApp member initialisation
+  m_checker = nullptr;
+  m_server = nullptr;
   m_locale.Init();
 
 #ifdef __WXMAC__
@@ -558,7 +560,11 @@ bool wxparaverApp::OnInit()
       if( !m_server->Create( serviceName ) )
         wxLogDebug( wxT( "Failed to create an IPC service." ) );
     }
-    else
+    // Batch modes do their work and close the main window, so they must run
+    // in this process: forwarded to the running instance, they would close
+    // the user's session.
+    else if( !paraverCommandLineParser.Found( wxT( "i" ) ) &&
+             !paraverCommandLineParser.Found( wxT( "generate_tutorials_file" ) ) )
     {
       wxLogNull logNull;
     
