@@ -27,7 +27,12 @@ looked up in this order:
 2. `../paraver-testdata` next to the source tree
 3. `../using_paraver` next to the source tree
 
-Tests that need data are skipped when none is found. Expected contents:
+Tests that need data are skipped when none is found.
+
+The CI workflows check out https://github.com/gvnn3/paraver-testdata (Git LFS),
+fetch the two small traces only, and fail when a test is skipped.
+
+Expected contents:
 
 - traces (`.prv`, `.pcf`, `.row`): `nemo.new_pt2pt.48.6.nopers.1it`,
   `nemo.new_pt2pt.96.6.nopers.1it`, and `nemo.new_pt2pt.48.6.nopers`

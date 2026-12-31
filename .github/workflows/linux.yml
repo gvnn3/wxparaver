@@ -83,10 +83,37 @@ jobs:
           make -j"$(nproc)"
           make install
 
-      # Tests that need traces are skipped: the test data is not in the repository.
+      # The traces are Git LFS objects of a separate repository (override it
+      # with the TESTDATA_REPO repository variable). Only the ones the default
+      # run uses are fetched, and they are cached, keyed on their LFS pointers.
+      - name: Check out test data
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.TESTDATA_REPO || 'gvnn3/paraver-testdata' }}
+          path: paraver-testdata
+          persist-credentials: false
+
+      - name: Cache test traces
+        uses: actions/cache@v4
+        with:
+          path: paraver-testdata/.git/lfs
+          key: paraver-testdata-${{ hashFiles('paraver-testdata/*.prv') }}
+
+      - name: Fetch test traces
+        working-directory: paraver-testdata
+        run: |
+          git lfs install --local
+          git lfs pull --include='*.1it.prv'
+
+      # With the data in place, a skipped test is a test that silently stopped
+      # running.
       - name: Test suite
         working-directory: wxparaver
-        run: xvfb-run -a make check || { cat tests/test-suite.log; exit 1; }
+        env:
+          PARAVER_TESTDATA: ${{ github.workspace }}/paraver-testdata
+        run: |
+          xvfb-run -a make check || { cat tests/test-suite.log; exit 1; }
+          grep -q '^# SKIP: *0$' tests/test-suite.log || { cat tests/test-suite.log; exit 1; }
 
       - name: Smoke test
         run: |
