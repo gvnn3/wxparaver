@@ -78,11 +78,10 @@ export HOME
 mkdir -p "$HOME" "$WORKDIR/bin"
 
 # With fresh preferences wxparaver probes the default external applications
-# with '--version' and stops at a dialog when none answers. Provide some.
-for stub in open xdg-open; do
-  printf '#!/bin/sh\nexit 0\n' > "$WORKDIR/bin/$stub"
-  chmod +x "$WORKDIR/bin/$stub"
-done
+# with '--version' and stops at a dialog when none answers. macOS has 'open',
+# which is accepted without a probe; elsewhere provide the first default.
+printf '#!/bin/sh\nexit 0\n' > "$WORKDIR/bin/xdg-open"
+chmod +x "$WORKDIR/bin/xdg-open"
 PATH=$WORKDIR/bin:$PATH
 export PATH
 

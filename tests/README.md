@@ -43,6 +43,7 @@ Tests that need data are skipped when none is found. Expected contents:
 - `PARAVER_TEST_GUI_WAIT=N`: seconds `gui.sh` gives the GUI to load (default 15)
 
 Each test runs with a private `HOME`, so `~/.paraver` is neither read nor
-written, and with stub `open`/`xdg-open` commands first in `PATH`, because
-wxparaver stops at a dialog when fresh preferences name no usable external
-text editor or PDF reader.
+written; every run therefore starts from fresh preferences. wxparaver then
+stops at a dialog when none of the default external text editors and PDF
+readers can be run, so a stub `xdg-open` is put first in `PATH`. On macOS the
+default is `open`, which needs no stub.
